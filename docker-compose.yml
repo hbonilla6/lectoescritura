@@ -1,0 +1,57 @@
+# Sistema completo en un servidor del colegio (o cualquier VPS):  docker compose up -d --build
+# Antes: copia .env.ejemplo como .env y complétalo.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lecto
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: lectoescritura
+    volumes:
+      - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lecto -d lectoescritura"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${PUERTO:-8080}:8080"
+    environment:
+      Jwt__Key: ${JWT_KEY:?define JWT_KEY en .env}
+      ConnectionStrings__Default: Host=db;Database=lectoescritura;Username=lecto;Password=${POSTGRES_PASSWORD}
+      Admin__Usuario: ${ADMIN_USUARIO:-admin}
+      Admin__Password: ${ADMIN_PASSWORD:?define ADMIN_PASSWORD en .env}
+
+  # Copia de seguridad diaria de la base de datos en ./respaldos.
+  # Conserva 14 días: cada día borra, solo dentro de esa carpeta, los respaldos con más de 14 días.
+  # Para conservarlos más tiempo, cambia "+14" o quita la línea que empieza con "find".
+  respaldos:
+    image: postgres:17
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./respaldos:/respaldos
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/respaldos/lectoescritura-$$(date +%Y%m%d-%H%M).sql.gz
+          pg_dump -h db -U lecto -d lectoescritura | gzip > "$$f.tmp" && mv "$$f.tmp" "$$f" && echo "respaldo creado: $$f"
+          find /respaldos -maxdepth 1 -name 'lectoescritura-*.sql.gz' -mtime +14 -delete
+          sleep 86400
+        done
+
+volumes:
+  datos:

@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Lectoescritura.Api/Lectoescritura.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Lectoescritura.Tests/Lectoescritura.Tests.csproj" />
+  </Folder>
+</Solution>

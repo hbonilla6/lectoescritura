@@ -1,0 +1,27 @@
+# Plano para Render (https://render.com): "New > Blueprint" y elige este repositorio.
+# Render entrega HTTPS y un proxy delante de la aplicación.
+services:
+  - type: web
+    name: lectoescritura
+    runtime: docker
+    plan: starter            # el plan gratuito "duerme" el servicio tras 15 min sin uso
+    healthCheckPath: /salud
+    envVars:
+      - key: Database__Provider
+        value: Postgres
+      - key: ConnectionStrings__Default
+        fromDatabase:
+          name: lectoescritura-db
+          property: connectionString
+      - key: Jwt__Key
+        generateValue: true
+      - key: Admin__Usuario
+        value: admin
+      - key: Admin__Password
+        sync: false          # Render te la pide al crear el servicio
+      - key: ForwardedHeaders__Habilitado
+        value: "true"
+
+databases:
+  - name: lectoescritura-db
+    plan: basic-256mb        # el plan gratuito de la base de datos se borra a los 30 días
